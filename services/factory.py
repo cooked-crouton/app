@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from config import Settings
 from services.interfaces import ChatService, RecipeService, VisionService
 from services.mocks import MockChatService, MockRecipeService, MockVisionService
+from services.rag_llm import RagLlmChatService, RagLlmRecipeService
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,9 @@ def get_services(settings: Settings) -> Services:
             recipe=MockRecipeService(delay=0.5),
             chat=MockChatService(delay=0.3),
         )
-    raise NotImplementedError(
-        "Real services are not implemented yet. Set USE_MOCKS=true in your .env."
+    return Services(
+        # vision_engine has no code to call yet: keep the mock until it ships.
+        vision=MockVisionService(),
+        recipe=RagLlmRecipeService(settings.recipe_api_url),
+        chat=RagLlmChatService(settings.recipe_api_url),
     )

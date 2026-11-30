@@ -60,8 +60,17 @@ d'ingrédients". Missing grams are estimated; given grams are kept as is.
 
 The schemas mirror the Rag_llm README (API at `http://localhost:8080`, Swagger on `/docs`).
 Both responses carry `emissions_kgco2eq` (CodeCarbon) that the app can display and sum.
-Errors: assumed non-2xx with `ErrorResponse` (`{"detail": "..."}`, the FastAPI default);
-**to verify** against the running API.
+Errors: non-2xx with `ErrorResponse` (`{"detail": "..."}`, FastAPI `HTTPException`): 400
+for an empty input, 500 otherwise. Read from the Rag_llm code; **to verify** against the
+running API. The app client (`services/rag_llm.py`) turns connection refused, timeout,
+non-2xx and invalid payloads into `RagLlmError`, whose message the UI shows.
+
+Known Rag_llm behaviours the client handles:
+- `/generate` answers 200 with `{"title", "raw_text"}` (no `steps`) when the LLM output is
+  not valid JSON: rejected as an invalid answer, the user can regenerate.
+- `/chat` sends `url: ""` for a source without URL: shown as plain text, not a link.
+- `/chat` with an empty vector store returns no sources: rejected (answers must be sourced).
+- Its prompts are still French (see Conventions: **to agree with the owner**).
 
 ### Consequences of the Rag_llm API (workarounds, no change requested yet)
 
@@ -118,7 +127,8 @@ Rag_llm (RAG):
    Known from its README: LLM `qwen2:1.5b` or `phi3`, API on port 8080. The embedding model
    is `paraphrase-multilingual-MiniLM-L12-v2`, but `rag_llm/app/config.py` still says
    `all-minilm`; scraped vectors and query vectors must use the same model.
-6. Error format of `/generate` and `/chat` (verify on the running API).
+6. Error format of `/generate` and `/chat`: `{"detail"}` per the code (verify on the running
+   API); French messages and prompts to switch to English.
 7. Later, only if the workarounds above prove insufficient: recipe context field in
    `/chat`, structured recipe in chat answers, quantities in `/generate`.
 
@@ -126,5 +136,7 @@ Rag_llm (RAG):
 
 `services/` holds the interfaces the UI uses (`VisionService`, `RecipeService`,
 `ChatService`), the mocks (`mocks.py`) and `get_services(settings)` (`factory.py`), which
-returns the mocks when `USE_MOCKS=true`. The real clients will implement the same
-interfaces, so swapping needs no UI change.
+returns the mocks when `USE_MOCKS=true`. With `USE_MOCKS=false` it returns the Rag_llm HTTP
+clients (`services/rag_llm.py`, `RECIPE_API_URL`, localhost only, 180 s timeout) for
+recipe and chat; vision stays mocked until vision_engine ships code. Both implement the
+same interfaces, so swapping needs no UI change.

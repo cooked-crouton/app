@@ -83,6 +83,13 @@ class ChatResponse(BaseModel):
 
 
 class ErrorResponse(BaseModel):
-    """Body of non-2xx responses (FastAPI's default `detail`; to confirm with Rag_llm)."""
+    """Body of non-2xx responses (FastAPI's default `detail`)."""
 
     detail: str
+
+
+class RagLlmError(Exception):
+    """Rag_llm unreachable, slow, failing or returning an invalid payload.
+
+    The message is short and meant for the user (it carries `ErrorResponse.detail`).
+    """

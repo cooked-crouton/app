@@ -9,7 +9,7 @@ from components.macros import (
     selected_portions,
 )
 from config import settings
-from contracts import NutritionAnalysis, Recipe, RecipeRequest
+from contracts import NutritionAnalysis, RagLlmError, Recipe, RecipeRequest
 from services.factory import get_services
 from utils.nutrition import per_portion, recipe_ingredient_lines
 from utils.streaming import stream_text
@@ -68,6 +68,9 @@ def _generate(analysis: NutritionAnalysis) -> None:
     try:
         with st.spinner("Generating the recipe..."):
             response = recipes.generate(RecipeRequest.from_analysis(analysis))
+    except RagLlmError as error:
+        st.error(f"The recipe could not be generated. {error}")
+        return
     except Exception:  # noqa: BLE001 - shown to the user, never a traceback
         st.error("The recipe could not be generated. Check that the recipe service is running.")
         return

@@ -3,6 +3,7 @@
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
@@ -46,6 +47,18 @@ def _env_bool(name: str, default: bool) -> bool:
     raise ValueError(f"{name} must be true or false, got {value!r}")
 
 
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
+
+
+def _env_local_url(name: str, default: str) -> str:
+    """An http(s) URL on this machine: the app never calls a remote service."""
+    value = _env(name, default)
+    url = urlparse(value)
+    if url.scheme not in ("http", "https") or url.hostname not in LOCAL_HOSTS:
+        raise ValueError(f"{name} must be an http URL on localhost, got {value!r}")
+    return value
+
+
 def _resolve_path(value: str) -> Path:
     path = Path(value)
     return path if path.is_absolute() else BASE_DIR / path
@@ -78,7 +91,7 @@ def load_settings() -> Settings:
         ollama_port=_env_port("OLLAMA_PORT", 11434),
         vision_model=_env("OLLAMA_VISION_MODEL", "llava"),
         chat_model=_env("OLLAMA_CHAT_MODEL", "llama3.1"),
-        recipe_api_url=_env("RECIPE_API_URL", ""),
+        recipe_api_url=_env_local_url("RECIPE_API_URL", "http://127.0.0.1:8080"),
         use_mocks=_env_bool("USE_MOCKS", True),
         vision_timeout_s=_env_float("VISION_TIMEOUT_S", 120.0),
         upload_dir=_resolve_path(_env("UPLOAD_DIR", "uploads")),

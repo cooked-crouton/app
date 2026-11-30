@@ -34,6 +34,15 @@ The app opens at http://localhost:8501.
 `USE_MOCKS=true` (default in `.env.example`) runs the app with fake vision, recipe and
 chat services, so Ollama and the other modules are not needed. See `docs/integration.md`.
 
+## Real services
+
+Set `USE_MOCKS=false` to use Rag_llm (`../rag_llm`) for recipes and chat. Start it first
+(see its README: Ollama with `qwen2:1.5b` or `phi3`, API on port 8080), then point
+`RECIPE_API_URL` to it (default `http://127.0.0.1:8080`; only localhost URLs are accepted,
+the app never calls a remote service). A call times out after 180 s; if Rag_llm is down,
+slow or returns an invalid answer, the app shows a short message instead of a traceback.
+The vision service stays mocked until vision_engine is available.
+
 ## Photo upload
 
 JPG, PNG or WebP up to 10 MB. The image is validated by content, resized (max 1024 px),
