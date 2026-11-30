@@ -68,6 +68,25 @@ detected ingredients and shows its title, ingredients (with the weights from the
 and numbered steps, revealed progressively. "Regenerate recipe" asks again. The recipe is
 kept in the session and dropped when the image changes.
 
+## Environmental impact (CodeCarbon)
+
+Rag_llm measures every LLM call with [CodeCarbon](https://codecarbon.io) (energy used by
+CPU/GPU/RAM times the carbon intensity of the local grid) and returns the estimate as
+`emissions_kgco2eq`. The app shows it in grams of CO2 equivalent:
+
+- under the generated recipe ("Generation footprint") and under each chat answer;
+- as a running total for the session in the sidebar ("Environmental impact").
+
+The detailed log of every measured call (duration, energy in kWh, emissions, hardware,
+country) is written by Rag_llm to `emissions.csv` in the directory it is started from
+(e.g. `../rag_llm/emissions.csv`). Open it with any spreadsheet and sum `emissions` and
+`energy_consumed` per `project_name` to compare recipe generation (`recipe_generation`)
+and chat (`rag_chat`). Mock mode shows fixed sample values.
+
+Not measured yet: the image analysis (vision_engine does not report emissions), the
+scraping and embedding of D1 (a one-off offline step, outside the app) and the app
+itself (Streamlit, negligible next to the models).
+
 ## Layout
 
 - `app.py` entry point; `config.py` settings from `.env`
