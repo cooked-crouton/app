@@ -34,14 +34,114 @@ The app opens at http://localhost:8501.
 `USE_MOCKS=true` (default in `.env.example`) runs the app with fake vision, recipe and
 chat services, so Ollama and the other modules are not needed. See `docs/integration.md`.
 
-## Real services
+## Deployment with the real services
 
-Set `USE_MOCKS=false` to use Rag_llm (`../rag_llm`) for recipes and chat. Start it first
-(see its README: Ollama with `qwen2:1.5b` or `phi3`, API on port 8080), then point
-`RECIPE_API_URL` to it (default `http://127.0.0.1:8080`; only localhost URLs are accepted,
-the app never calls a remote service). A call times out after 180 s; if Rag_llm is down,
-slow or returns an invalid answer, the app shows a short message instead of a traceback.
-The vision service stays mocked until vision_engine is available.
+Everything runs on your machine. Internet is only needed **once**, to download the Docker
+images and model weights and to scrape the recipes; after that the app works offline.
+
+### Prerequisites
+
+- Python 3 (see [Run](#run)) and the app installed as above.
+- Docker with Docker Compose (Docker Desktop on Windows / macOS).
+- The sibling repositories next to this one:
+
+```
+cooked-crouton/
+├── app/            # this repo (D4)
+├── rag_llm/        # D3: FastAPI + ChromaDB + Ollama (recipes and chat)
+├── scraper/        # D1: recipe scraping + embeddings
+└── vision_engine/  # D2: not used yet (vision stays mocked, see below)
+```
+
+### What gets downloaded (once)
+
+| What | Size (approx.) | Downloaded by |
+|---|---|---|
+| Docker images `ollama/ollama`, `chromadb/chroma`, `python:3.11-slim` | ~3 GB | `docker compose up --build` |
+| LLM `qwen2:1.5b` (recipes and chat) | ~1 GB | `ollama pull` (step 2) |
+| Embedding model `all-minilm` (chat queries) | ~50 MB | `ollama pull` (step 2) |
+| `paraphrase-multilingual-MiniLM-L12-v2` (recipe embeddings) | ~0.5 GB | scraper, first run (step 3) |
+
+Ollama weights are kept in the `ollama_data` Docker volume and the recipes in
+`chroma_data`, so steps 2 and 3 are not repeated on the next start.
+
+### Start order
+
+**1. Start the Rag_llm stack** (ChromaDB on port 8000, Ollama on 11434, API on 8080):
+
+```
+cd ../rag_llm
+docker compose up -d --build
+```
+
+This stack ships its own Ollama. Stop any Ollama already running on the host (port 11434)
+or the container will not start.
+
+**2. Pull the models** into that Ollama:
+
+```
+docker exec -it recipe_ollama ollama pull qwen2:1.5b
+docker exec -it recipe_ollama ollama pull all-minilm
+docker exec -it recipe_ollama ollama list
+```
+
+Rag_llm uses `qwen2:1.5b` for both generation and chat (set in its code), and `all-minilm`
+to embed chat questions.
+
+**3. Fill the recipe store** (needed for sourced chat answers). The scraper prints the
+recipes as JSON objects with their embeddings; `jq -s .` turns them into the list that
+`POST /api/v1/ingest` expects:
+
+```
+cd ../scraper
+python3 -m venv .venv && source .venv/bin/activate   # Windows: see Run above
+pip install -e .
+python3 -m cc_scraper > recipes.json
+jq -s . recipes.json | curl -X POST http://localhost:8080/api/v1/ingest \
+     -H "Content-Type: application/json" --data-binary @-
+```
+
+`jq` is a small JSON tool (`winget install jqlang.jq`, `brew install jq` or your Linux
+package manager). On Windows, run these lines in Git Bash or WSL (PowerShell's `curl` is a
+different command). Keep `recipes.json` to re-ingest without scraping again.
+
+**4. Start the app** against the real services. In `.env`:
+
+```
+USE_MOCKS=false
+RECIPE_API_URL=http://127.0.0.1:8080
+```
+
+then `streamlit run app.py`. `RECIPE_API_URL` must be a localhost URL (checked at start-up):
+the app never calls a remote service.
+
+### Check that it works
+
+- `http://localhost:8080/` answers `{"status": "online", ...}` and
+  `http://localhost:8080/docs` shows the Rag_llm API.
+- `docker logs recipe_rag_api` shows "Connexion réussie" for Ollama and ChromaDB.
+- In the app sidebar, "Services: real". Generate a recipe, then ask a question in the Chat
+  tab: the answer has a "Sources" expander and an emissions caption.
+
+### Troubleshooting
+
+| Symptom in the app | Cause and fix |
+|---|---|
+| "The recipe service is not reachable" | Rag_llm is not running: step 1, `docker compose ps` in `../rag_llm`. |
+| "The recipe service failed: ..." mentioning a model not found | Model not pulled: step 2. |
+| "The recipe service took too long to answer" | First call loads the model (can take a minute on CPU); retry. Calls time out after 180 s. |
+| "returned an invalid answer" on a recipe | The small LLM did not produce valid JSON; click "Regenerate recipe". |
+| Chat: "No sourced answer could be obtained. ... invalid answer" | Rag_llm found no source, the recipe store is probably empty: step 3. |
+
+### Known limitations (to verify)
+
+- **Vision**: vision_engine has no code yet, so image analysis stays mocked even with
+  `USE_MOCKS=false`. The Ollama vision model (`OLLAMA_VISION_MODEL`, `llava` by default)
+  will have to be pulled the same way once it ships.
+- **Embeddings**: recipes are embedded with `paraphrase-multilingual-MiniLM-L12-v2`
+  (scraper) but questions with `all-minilm` (Rag_llm). Both give 384-dim vectors, so it
+  runs, but retrieval quality suffers until both sides use the same model.
+- **Language**: Rag_llm prompts are French, so recipes and answers may come out in French.
 
 ## Photo upload
 
