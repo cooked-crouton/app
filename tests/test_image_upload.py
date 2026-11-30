@@ -22,7 +22,7 @@ def test_starts_with_an_empty_uploader():
     at = _app()
     assert not at.exception
     assert len(at.file_uploader) == 1
-    assert len(at.button) == 0
+    assert len(at.tabs[0].button) == 0
 
 
 def test_valid_upload_shows_preview_and_hides_uploader():
