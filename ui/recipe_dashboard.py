@@ -11,6 +11,7 @@ from components.macros import (
 from config import settings
 from contracts import NutritionAnalysis, RagLlmError, Recipe, RecipeRequest
 from services.factory import get_services
+from utils.emissions import add_emissions, format_emissions
 from utils.nutrition import per_portion, recipe_ingredient_lines
 from utils.streaming import stream_text
 
@@ -52,6 +53,8 @@ def _render_recipe(analysis: NutritionAnalysis) -> None:
     st.subheader(recipe.title)
     if recipe.cook_time:
         st.caption(f"Cooking time: {recipe.cook_time}")
+    if recipe.emissions_kgco2eq is not None:
+        st.caption(f"🌱 Generation footprint: {format_emissions(recipe.emissions_kgco2eq)}")
     st.markdown("**Ingredients**")
     st.markdown("\n".join(f"- {line}" for line in recipe_ingredient_lines(recipe, analysis)))
     st.markdown("**Steps**")
@@ -75,6 +78,7 @@ def _generate(analysis: NutritionAnalysis) -> None:
         st.error("The recipe could not be generated. Check that the recipe service is running.")
         return
     st.session_state["recipe"] = response.recipe
+    add_emissions(st.session_state, response.recipe.emissions_kgco2eq)
     st.session_state["recipe_fresh"] = True  # stream it on the next run
     st.session_state["chat_history"] = []  # a new recipe starts a new conversation
     st.rerun()
