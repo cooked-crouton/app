@@ -6,6 +6,7 @@ from config import settings
 from contracts import ChatData, ChatMessage, RagLlmError, Role
 from services.factory import get_services
 from utils.chat import build_request, recipe_context, sources_markdown
+from utils.emissions import add_emissions, format_emissions
 from utils.streaming import stream_text
 
 SUGGESTIONS = [
@@ -50,6 +51,8 @@ def _render_turn(turn: dict) -> None:
         st.markdown(turn["content"])
         if turn.get("sources"):
             _render_sources(turn["sources"])
+        if turn.get("emissions") is not None:
+            st.caption(f"🌱 {format_emissions(turn['emissions'])}")
 
 
 def _render_sources(sources) -> None:
@@ -80,5 +83,13 @@ def _answer(prompt: str, history: list[dict]) -> None:
         st.write_stream(stream_text(data.response))
         _render_sources(data.sources)
     history.append({"role": "user", "content": prompt})
-    history.append({"role": "assistant", "content": data.response, "sources": data.sources})
+    history.append(
+        {
+            "role": "assistant",
+            "content": data.response,
+            "sources": data.sources,
+            "emissions": data.emissions_kgco2eq,
+        }
+    )
+    add_emissions(st.session_state, data.emissions_kgco2eq)
     st.rerun()  # redraw the history statically (hides the suggestions)
