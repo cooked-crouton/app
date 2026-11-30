@@ -73,4 +73,5 @@ def _generate(analysis: NutritionAnalysis) -> None:
         return
     st.session_state["recipe"] = response.recipe
     st.session_state["recipe_fresh"] = True  # stream it on the next run
+    st.session_state["chat_history"] = []  # a new recipe starts a new conversation
     st.rerun()

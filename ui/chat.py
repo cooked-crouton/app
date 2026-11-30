@@ -1,8 +1,81 @@
-"""Area 3: Chat (placeholder)."""
+"""Area 3: contextual chat about the displayed recipe, with sourced answers."""
 
 import streamlit as st
+
+from config import settings
+from contracts import ChatData, ChatMessage, Role
+from services.factory import get_services
+from utils.chat import build_request, recipe_context, sources_markdown
+from utils.streaming import stream_text
+
+SUGGESTIONS = [
+    "How can I replace the butter?",
+    "How can I make it lower in carbs?",
+    "What can I serve with it?",
+]
 
 
 def render_chat() -> None:
     st.header("Chat")
-    st.info("Ask follow-up questions about your recipe here. (Coming soon)")
+    history: list[dict] = st.session_state.setdefault("chat_history", [])
+    recipe = st.session_state.get("recipe")
+    if recipe is not None:
+        st.caption(f"Asking about: **{recipe.title}**")
+    else:
+        st.caption("Generate a recipe to ask questions about it, or ask a general question.")
+
+    messages = st.container()
+    with messages:
+        for turn in history:
+            _render_turn(turn)
+
+    prompt = None
+    if not history:
+        columns = st.columns(len(SUGGESTIONS))
+        for column, suggestion in zip(columns, SUGGESTIONS):
+            if column.button(suggestion, key=f"suggestion_{suggestion}"):
+                prompt = suggestion
+    elif st.button("Clear conversation"):
+        history.clear()
+        st.rerun()
+    prompt = st.chat_input("Ask about your recipe...") or prompt
+
+    if prompt:
+        with messages:
+            _answer(prompt, history)
+
+
+def _render_turn(turn: dict) -> None:
+    with st.chat_message(turn["role"]):
+        st.markdown(turn["content"])
+        if turn.get("sources"):
+            _render_sources(turn["sources"])
+
+
+def _render_sources(sources) -> None:
+    with st.expander(f"Sources ({len(sources)})"):
+        st.markdown(sources_markdown(sources))
+
+
+def _answer(prompt: str, history: list[dict]) -> None:
+    """Show the question, ask the chat service and stream its sourced answer."""
+    with st.chat_message("user"):
+        st.markdown(prompt)
+    context = recipe_context(st.session_state.get("recipe"), st.session_state.get("analysis"))
+    turns = [ChatMessage(role=Role(t["role"]), content=t["content"]) for t in history]
+    with st.chat_message("assistant"):
+        try:
+            with st.spinner("Thinking..."):
+                data: ChatData = get_services(settings).chat.ask(
+                    build_request(prompt, turns, context)
+                )
+        except Exception:  # noqa: BLE001 - shown to the user, never a traceback
+            st.error(
+                "No sourced answer could be obtained. Check that the chat service is running."
+            )
+            return
+        st.write_stream(stream_text(data.response))
+        _render_sources(data.sources)
+    history.append({"role": "user", "content": prompt})
+    history.append({"role": "assistant", "content": data.response, "sources": data.sources})
+    st.rerun()  # redraw the history statically (hides the suggestions)
