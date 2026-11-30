@@ -72,6 +72,15 @@ def test_generate_shows_title_ingredients_and_numbered_steps():
     assert any(b.label == "Regenerate recipe" for b in at.tabs[1].button)
 
 
+def test_generating_a_recipe_starts_a_new_conversation():
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.session_state["analysis"] = MockVisionService().analyze_image(b"x")
+    at.session_state["chat_history"] = [{"role": "user", "content": "Old question"}]
+    at = _generate(at.run())
+    assert not at.exception
+    assert at.session_state["chat_history"] == []
+
+
 def test_recipe_survives_a_rerun():
     analysis = MockVisionService().analyze_image(b"x")
     at = _generate(_dashboard(analysis)).run()
