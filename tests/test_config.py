@@ -62,3 +62,17 @@ def test_vision_timeout_default_and_validation(monkeypatch):
         monkeypatch.setenv("VISION_TIMEOUT_S", bad)
         with pytest.raises(ValueError, match="VISION_TIMEOUT_S"):
             config.load_settings()
+
+
+def test_recipe_api_url_defaults_to_local_rag_llm(monkeypatch):
+    monkeypatch.delenv("RECIPE_API_URL", raising=False)
+    assert config.load_settings().recipe_api_url == "http://127.0.0.1:8080"
+    monkeypatch.setenv("RECIPE_API_URL", "http://localhost:9000")
+    assert config.load_settings().recipe_api_url == "http://localhost:9000"
+
+
+@pytest.mark.parametrize("url", ["https://api.example.com", "localhost:8080", "ftp://127.0.0.1"])
+def test_recipe_api_url_must_be_local(monkeypatch, url):
+    monkeypatch.setenv("RECIPE_API_URL", url)
+    with pytest.raises(ValueError, match="RECIPE_API_URL"):
+        config.load_settings()

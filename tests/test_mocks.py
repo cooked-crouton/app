@@ -74,7 +74,3 @@ def test_factory_returns_mocks_when_enabled(monkeypatch):
     assert isinstance(services.recipe, MockRecipeService)
     assert isinstance(services.chat, MockChatService)
 
-
-def test_factory_real_services_not_available_yet(monkeypatch):
-    with pytest.raises(NotImplementedError, match="USE_MOCKS"):
-        get_services(_settings(monkeypatch, "false"))

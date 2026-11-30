@@ -103,3 +103,20 @@ def test_generation_failure_shows_a_message_not_a_traceback(monkeypatch):
     assert not at.exception
     assert any("could not be generated" in e.value for e in at.error)
     assert "recipe" not in at.session_state
+
+
+def test_recipe_service_error_message_is_shown(monkeypatch):
+    import ui.recipe_dashboard as panel
+    from contracts import RagLlmError
+    from services.factory import Services
+    from services.mocks import MockChatService, MockRecipeService
+
+    class Down(MockRecipeService):
+        def generate(self, request):
+            raise RagLlmError("The recipe service is not reachable.")
+
+    services = Services(vision=MockVisionService(), recipe=Down(), chat=MockChatService())
+    monkeypatch.setattr(panel, "get_services", lambda _settings: services)
+    at = _generate(_dashboard(MockVisionService().analyze_image(b"x")))
+    assert not at.exception
+    assert any("not reachable" in e.value for e in at.error)

@@ -7,6 +7,7 @@ from contracts import (
     ChatRequest,
     ChatResponse,
     CookingState,
+    ErrorResponse,
     DetectedIngredient,
     IngredientInput,
     Macros,
@@ -127,3 +128,8 @@ def test_chat_response_matches_rag_llm_example_and_requires_sources():
     assert resp.data.sources[0].title == "Carbonara"
     with pytest.raises(ValidationError):
         ChatData(response="Utilisez du fromage blanc.", sources=[])
+
+
+def test_error_response_matches_fastapi_http_exception():
+    body = '{"detail": "La liste d\'ingrédients ne peut pas être vide."}'
+    assert ErrorResponse.model_validate_json(body).detail.startswith("La liste")
