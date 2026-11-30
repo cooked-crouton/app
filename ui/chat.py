@@ -3,7 +3,7 @@
 import streamlit as st
 
 from config import settings
-from contracts import ChatData, ChatMessage, Role
+from contracts import ChatData, ChatMessage, RagLlmError, Role
 from services.factory import get_services
 from utils.chat import build_request, recipe_context, sources_markdown
 from utils.streaming import stream_text
@@ -69,6 +69,9 @@ def _answer(prompt: str, history: list[dict]) -> None:
                 data: ChatData = get_services(settings).chat.ask(
                     build_request(prompt, turns, context)
                 )
+        except RagLlmError as error:
+            st.error(f"No sourced answer could be obtained. {error}")
+            return
         except Exception:  # noqa: BLE001 - shown to the user, never a traceback
             st.error(
                 "No sourced answer could be obtained. Check that the chat service is running."
