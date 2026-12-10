@@ -120,3 +120,26 @@ def test_recipe_service_error_message_is_shown(monkeypatch):
     at = _generate(_dashboard(MockVisionService().analyze_image(b"x")))
     assert not at.exception
     assert any("not reachable" in e.value for e in at.error)
+
+
+def test_sidebar_constraints_are_sent_to_the_recipe_service(monkeypatch):
+    import ui.recipe_dashboard as panel
+    from services.factory import Services
+    from services.mocks import MockChatService, MockRecipeService
+
+    requests = []
+
+    class Spy(MockRecipeService):
+        def generate(self, request):
+            requests.append(request)
+            return super().generate(request)
+
+    services = Services(vision=MockVisionService(), recipe=Spy(), chat=MockChatService())
+    monkeypatch.setattr(panel, "get_services", lambda _settings: services)
+    at = _dashboard(MockVisionService().analyze_image(b"x"))
+    at.sidebar.multiselect(key="allergies").set_value(["lactose"])
+    at.sidebar.text_input(key="other_constraints").set_value("no pork")
+    at = _generate(at.run())
+    assert not at.exception
+    assert requests[-1].dietary_constraints == ["no lactose", "no pork"]
+    assert "(no lactose, no pork)" in at.session_state["recipe"].title

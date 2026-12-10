@@ -35,6 +35,14 @@ def test_recipe_context_falls_back_to_ingredients_then_none():
     assert recipe_context(None, None) is None
 
 
+
+def test_recipe_context_starts_with_the_dietary_constraints():
+    analysis = _analysis()
+    context = recipe_context(_recipe(analysis), analysis, ["no gluten", "vegan"])
+    assert context.startswith("My dietary constraints: no gluten, vegan.\nI am looking at")
+    assert recipe_context(None, None, ["vegan"]) == "My dietary constraints: vegan."
+    assert recipe_context(None, None, []) is None
+
 def test_build_request_puts_the_context_first_and_keeps_the_turns():
     turns = [
         ChatMessage(role=Role.USER, content="Hi"),
@@ -108,6 +116,25 @@ def test_history_and_recipe_context_are_sent_to_the_service(monkeypatch):
     assert [m.content for m in last.history[1:2]] == ["First?"]
     assert last.history[2].role == Role.ASSISTANT
 
+
+
+def test_sidebar_constraints_are_sent_with_the_question(monkeypatch):
+    import ui.chat as panel
+
+    requests = []
+
+    class Spy(MockChatService):
+        def ask(self, request):
+            requests.append(request)
+            return super().ask(request)
+
+    services = Services(vision=MockVisionService(), recipe=MockRecipeService(), chat=Spy())
+    monkeypatch.setattr(panel, "get_services", lambda _settings: services)
+    at = _chat()
+    at.sidebar.multiselect(key="diets").set_value(["vegan"]).run()
+    at = _ask(at, "Ideas?")
+    assert not at.exception
+    assert requests[-1].history[0].content == "My dietary constraints: vegan."
 
 def test_suggestion_button_asks_the_question():
     at = _chat()
