@@ -11,6 +11,7 @@ from components.macros import (
 from config import settings
 from contracts import NutritionAnalysis, RagLlmError, Recipe, RecipeRequest
 from services.factory import get_services
+from utils.constraints import selected_constraints
 from utils.emissions import add_emissions, format_emissions
 from utils.nutrition import per_portion, recipe_ingredient_lines
 from utils.streaming import stream_text
@@ -72,10 +73,11 @@ def _render_recipe(analysis: NutritionAnalysis) -> None:
 
 def _generate(analysis: NutritionAnalysis) -> None:
     recipes = get_services(settings).recipe
+    request = RecipeRequest.from_analysis(analysis, selected_constraints(st.session_state))
     try:
         # Loading animation shown while the code inside the block runs.
         with st.spinner("Generating the recipe..."):
-            response = recipes.generate(RecipeRequest.from_analysis(analysis))
+            response = recipes.generate(request)
     except RagLlmError as error:
         st.error(f"The recipe could not be generated. {error}")
         return

@@ -168,6 +168,14 @@ detected ingredients and shows its title, ingredients (with the weights from the
 and numbered steps, revealed progressively. "Regenerate recipe" asks again. The recipe is
 kept in the session and dropped when the image changes.
 
+## Dietary preferences
+
+The sidebar "Preferences" section takes allergies (sent as "no gluten", "no nuts"...), a
+diet (vegetarian, vegan, low-carb, halal) and free-text constraints separated by commas
+(at most 20 in all). They are sent as `dietary_constraints` with the next recipe
+generation and added to the context of every chat question. Changing them does not
+regenerate the recipe already displayed: click "Regenerate recipe".
+
 ## Environmental impact (CodeCarbon)
 
 Rag_llm measures every LLM call with [CodeCarbon](https://codecarbon.io) (energy used by
