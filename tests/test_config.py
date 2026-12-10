@@ -55,7 +55,7 @@ def test_use_mocks_rejects_unknown_value(monkeypatch):
 
 def test_vision_timeout_default_and_validation(monkeypatch):
     monkeypatch.delenv("VISION_TIMEOUT_S", raising=False)
-    assert config.load_settings().vision_timeout_s == 120.0
+    assert config.load_settings().vision_timeout_s == 300.0
     monkeypatch.setenv("VISION_TIMEOUT_S", "30")
     assert config.load_settings().vision_timeout_s == 30.0
     for bad in ("abc", "0", "-5"):
@@ -76,3 +76,15 @@ def test_recipe_api_url_must_be_local(monkeypatch, url):
     monkeypatch.setenv("RECIPE_API_URL", url)
     with pytest.raises(ValueError, match="RECIPE_API_URL"):
         config.load_settings()
+
+
+def test_vision_model_and_nutrition_csv_defaults_and_overrides(monkeypatch):
+    monkeypatch.delenv("OLLAMA_VISION_MODEL", raising=False)
+    monkeypatch.delenv("NUTRITION_CSV", raising=False)
+    s = config.load_settings()
+    assert s.vision_model == "qwen2.5vl:7b"
+    assert s.nutrition_csv == config.BASE_DIR / "data" / "nutrition.csv"
+    monkeypatch.setenv("NUTRITION_CSV", "../vision_engine/tests/fixtures/nutrition_smoke.csv")
+    assert config.load_settings().nutrition_csv == (
+        config.BASE_DIR / "../vision_engine/tests/fixtures/nutrition_smoke.csv"
+    )

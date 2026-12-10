@@ -7,7 +7,7 @@ import services.rag_llm as rag_llm
 from config import load_settings
 from contracts import ChatRequest, RagLlmError, RecipeRequest
 from services.factory import get_services
-from services.mocks import MockVisionService
+from services.vision_engine import VisionEngineService
 
 BASE = "http://127.0.0.1:8080"
 
@@ -102,4 +102,4 @@ def test_factory_returns_the_real_clients_without_mocks(monkeypatch):
     services = get_services(load_settings())
     assert isinstance(services.recipe, rag_llm.RagLlmRecipeService)
     assert isinstance(services.chat, rag_llm.RagLlmChatService)
-    assert isinstance(services.vision, MockVisionService)
+    assert isinstance(services.vision, VisionEngineService)
