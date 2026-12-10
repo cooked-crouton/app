@@ -18,12 +18,14 @@ from utils.streaming import stream_text
 
 def render_recipe_dashboard() -> None:
     st.header("Recipe & Dashboard")
+    # Written to the session by the Upload tab: this is how the tabs share data.
     analysis: NutritionAnalysis | None = st.session_state.get("analysis")
     if analysis is None:
         st.info("Analyze a photo in the Upload & Analysis tab to see the nutrition dashboard.")
         return
     _render_recipe(analysis)
     portions = selected_portions(analysis)
+    # Radio buttons: returns the selected label.
     scope = st.radio(
         "Show", ["Per portion", "Whole dish"], horizontal=True, key="dashboard_scope"
     )
@@ -46,6 +48,7 @@ def _render_recipe(analysis: NutritionAnalysis) -> None:
     recipe: Recipe | None = st.session_state.get("recipe")
     if st.button("Regenerate recipe" if recipe else "Generate recipe", type="primary"):
         _generate(analysis)
+    # True only on the first display of a new recipe, to animate the steps once.
     fresh = st.session_state.pop("recipe_fresh", False)
     if recipe is None:
         st.caption("Generate a recipe from the ingredients of the analysis.")
@@ -61,6 +64,7 @@ def _render_recipe(analysis: NutritionAnalysis) -> None:
     for number, step in enumerate(recipe.steps, start=1):
         text = f"{number}. {step}"
         if fresh:
+            # Displays the text progressively, "typewriter" style.
             st.write_stream(stream_text(text))
         else:
             st.markdown(text)
@@ -69,6 +73,7 @@ def _render_recipe(analysis: NutritionAnalysis) -> None:
 def _generate(analysis: NutritionAnalysis) -> None:
     recipes = get_services(settings).recipe
     try:
+        # Loading animation shown while the code inside the block runs.
         with st.spinner("Generating the recipe..."):
             response = recipes.generate(RecipeRequest.from_analysis(analysis))
     except RagLlmError as error:
@@ -77,6 +82,8 @@ def _generate(analysis: NutritionAnalysis) -> None:
     except Exception:  # noqa: BLE001 - shown to the user, never a traceback
         st.error("The recipe could not be generated. Check that the recipe service is running.")
         return
+    # Save first, then rerun: the page is redrawn from the session state, including the
+    # sidebar total that was already drawn during this run.
     st.session_state["recipe"] = response.recipe
     add_emissions(st.session_state, response.recipe.emissions_kgco2eq)
     st.session_state["recipe_fresh"] = True  # stream it on the next run

@@ -15,6 +15,8 @@ class Services:
     chat: ChatService
 
 
+# The UI only asks for "a vision / recipe / chat service". Switching between fake and
+# real ones is decided here, with USE_MOCKS in the `.env` file.
 def get_services(settings: Settings) -> Services:
     """Return mock services when `settings.use_mocks`, the real clients otherwise."""
     if settings.use_mocks:

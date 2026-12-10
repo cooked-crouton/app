@@ -18,6 +18,8 @@ SUGGESTIONS = [
 
 def render_chat() -> None:
     st.header("Chat")
+    # The conversation lives in the session (created empty the first time), because
+    # Streamlit does not remember what was displayed during the previous run.
     history: list[dict] = st.session_state.setdefault("chat_history", [])
     recipe = st.session_state.get("recipe")
     if recipe is not None:
@@ -25,8 +27,11 @@ def render_chat() -> None:
     else:
         st.caption("Generate a recipe to ask questions about it, or ask a general question.")
 
+    # Reserve a block above the input box. A new question is added into it later, so it
+    # appears above the input even though the code runs after it.
     messages = st.container()
     with messages:
+        # Redraw the whole conversation on each run.
         for turn in history:
             _render_turn(turn)
 
@@ -39,6 +44,7 @@ def render_chat() -> None:
     elif st.button("Clear conversation"):
         history.clear()
         st.rerun()
+    # Returns the typed message once, on the run where it is sent; otherwise None.
     prompt = st.chat_input("Ask about your recipe...") or prompt
 
     if prompt:
@@ -47,6 +53,7 @@ def render_chat() -> None:
 
 
 def _render_turn(turn: dict) -> None:
+    # Chat bubble; the role ("user" or "assistant") picks the avatar.
     with st.chat_message(turn["role"]):
         st.markdown(turn["content"])
         if turn.get("sources"):

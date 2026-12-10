@@ -14,6 +14,7 @@ def selected_portions(analysis: NutritionAnalysis) -> int:
 
 def render_metrics(macros: Macros) -> None:
     kcal = macros.calories_kcal
+    # Four side-by-side columns, one value in each.
     cols = st.columns(4)
     cols[0].metric("Calories", "-" if kcal is None else f"{kcal:.0f} kcal")
     cols[1].metric("Proteins", f"{macros.protein_g:.1f} g")
@@ -27,6 +28,9 @@ def render_macros_pie(macros: Macros) -> None:
     if not rows:
         st.info("No macros to chart (all values are 0).")
         return
+    # Altair (installed with Streamlit) describes a chart: the data, the shape of the marks
+    # (arcs = pie, with a hole = donut) and which column drives the angle, color and tooltip.
+    # ":Q" means a numeric column, ":N" a category.
     chart = (
         alt.Chart(alt.Data(values=rows))
         .mark_arc(innerRadius=60)
