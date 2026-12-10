@@ -7,8 +7,13 @@ MAX_HISTORY = 50  # ChatRequest.history max_length
 MAX_CONTENT = 4000  # ChatMessage.content max_length
 
 
-def recipe_context(recipe: Recipe | None, analysis: NutritionAnalysis | None) -> str | None:
-    """Describe the displayed recipe (or the detected ingredients) for the LLM, if any."""
+def recipe_context(
+    recipe: Recipe | None,
+    analysis: NutritionAnalysis | None,
+    constraints: list[str] | None = None,
+) -> str | None:
+    """Describe the displayed recipe (or the detected ingredients) and the user's dietary
+    constraints for the LLM, if any."""
     if recipe is not None:
         lines = (
             recipe_ingredient_lines(recipe, analysis)
@@ -24,8 +29,10 @@ def recipe_context(recipe: Recipe | None, analysis: NutritionAnalysis | None) ->
         names = ", ".join(i.name for i in analysis.ingredients)
         text = f"I have these ingredients: {names}."
     else:
-        return None
-    return text[:MAX_CONTENT]
+        text = ""
+    if constraints:  # first, so a long recipe cannot truncate it
+        text = f"My dietary constraints: {', '.join(constraints)}.\n{text}"
+    return text.strip()[:MAX_CONTENT] or None
 
 
 def build_request(

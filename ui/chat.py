@@ -6,6 +6,7 @@ from config import settings
 from contracts import ChatData, ChatMessage, RagLlmError, Role
 from services.factory import get_services
 from utils.chat import build_request, recipe_context, sources_markdown
+from utils.constraints import selected_constraints
 from utils.emissions import add_emissions, format_emissions
 from utils.streaming import stream_text
 
@@ -71,7 +72,11 @@ def _answer(prompt: str, history: list[dict]) -> None:
     """Show the question, ask the chat service and stream its sourced answer."""
     with st.chat_message("user"):
         st.markdown(prompt)
-    context = recipe_context(st.session_state.get("recipe"), st.session_state.get("analysis"))
+    context = recipe_context(
+        st.session_state.get("recipe"),
+        st.session_state.get("analysis"),
+        selected_constraints(st.session_state),
+    )
     turns = [ChatMessage(role=Role(t["role"]), content=t["content"]) for t in history]
     with st.chat_message("assistant"):
         try:
