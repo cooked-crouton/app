@@ -19,6 +19,8 @@ logger = logging.getLogger(__name__)
 JobState = Literal["running", "done", "failed", "cancelled", "timeout"]
 
 
+# Without a thread, the script would freeze on the model call and the user could not
+# cancel. The job object is kept in `st.session_state` between reruns.
 class AnalysisJob:
     """Runs `func` in a daemon thread. The UI polls `state`, it never blocks on the call.
 

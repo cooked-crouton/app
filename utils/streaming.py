@@ -4,6 +4,7 @@ import time
 from collections.abc import Iterator
 
 
+# A generator (`yield`): `st.write_stream` displays each piece as it is produced.
 def stream_text(text: str, delay: float = 0.03) -> Iterator[str]:
     """Yield `text` word by word, keeping whitespace, pausing `delay` s between words."""
     words = text.split(" ")

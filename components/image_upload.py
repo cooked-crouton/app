@@ -48,7 +48,10 @@ def render_image_upload() -> PreparedImage | None:
     """Show the uploader, or the preview of the loaded image. Returns the current image."""
     image = get_current_image()
     if image is None:
+        # `unsafe_allow_html` lets the <style> tag through (our own constant, no user input).
         st.markdown(_DROPZONE_CSS, unsafe_allow_html=True)
+        # Drag-and-drop widget: returns None until a file is dropped, then a file-like object.
+        # `key` identifies the widget: a new key gives a brand new, empty uploader.
         uploaded = st.file_uploader(
             "Drop a photo of your fridge or dish",
             type=list(ALLOWED_EXTENSIONS),
@@ -62,6 +65,8 @@ def render_image_upload() -> PreparedImage | None:
         except ImageError as exc:
             st.error(str(exc))
             return None
+        # Keep the prepared image across reruns, then `st.rerun()` restarts the script at once
+        # so that the preview below replaces the uploader.
         _drop_analysis()
         st.session_state[IMAGE_KEY] = image
         st.rerun()
@@ -72,6 +77,7 @@ def render_image_upload() -> PreparedImage | None:
         f"(original {image.original_bytes / 1024:.0f} KB)",
         width="stretch",
     )
+    # `st.button` returns True only during the run triggered by the click.
     if st.button("Remove / replace image"):
         clear_image()
         st.rerun()
