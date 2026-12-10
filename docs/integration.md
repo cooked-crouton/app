@@ -16,9 +16,9 @@ generation + RAG Q&A (repo `rag_llm`), **D4** = this Streamlit app.
 - The vision_engine deliverable is "un module Python documenté avec tests unitaires". It uses a local
   VLM through Ollama, so its own dependencies stay light. So: import, behind the
   `VisionEngine` protocol (`contracts/vision.py`).
-  - Caveat: `vision_engine` currently requires Python >= 3.14 and prototypes with
-    torch/timm. If vision_engine keeps those, or the Python versions cannot be aligned, fall back to a
-    local HTTP wrapper around vision_engine with the same schemas. The contract does not change.
+  - Done in `services/vision_engine.py`: vision_engine requires Python >= 3.14 and has no
+    third-party dependency, so it installs in the app's environment
+    (`pip install -e ../vision_engine`). No HTTP fallback needed.
 - Everything stays 100% local: only `localhost` URLs, set via `.env`. Follow-up: add
   `RECIPE_SERVICE_URL` (and `VISION_SERVICE_URL` if the fallback is used) to `config.py`,
   defaulting to localhost.
@@ -42,14 +42,31 @@ generation + RAG Q&A (repo `rag_llm`), **D4** = this Streamlit app.
 | `ValueError` | invalid input (e.g. empty image) | the message itself |
 
 Any other exception gives a generic "failed unexpectedly" message (details only in logs).
-The app also gives up after `VISION_TIMEOUT_S` (default 120 s) and lets the user cancel.
+The app also gives up after `VISION_TIMEOUT_S` (default 300 s) and lets the user cancel.
+
+vision_engine does not raise these exceptions itself: it returns plain dicts and raises
+builtin errors. `services/vision_engine.py` adapts both ways:
+
+| vision_engine | App |
+|---|---|
+| `estimated_weight_g`, `nutrition` / `total` / `per_serving` (`kcal`, `protein_g`, `carbohydrate_g`, `fat_g`) | `estimated_grams`, `Macros` (`calories_kcal`, `protein_g`, `carbs_g`, `fat_g`) |
+| `state` raw / cooked / unknown + `cooking_method` | `CookingState` (raw; boiled... when the method is one of ours; cooked otherwise; unknown) |
+| `ConnectionError` | `VisionUnavailableError` |
+| `RuntimeError` caused by HTTP 404 | `VisionModelNotFoundError` (to verify: Ollama answers 404 for a model not pulled) |
+| `KeyError` (food not in the nutrition CSV), `ValueError` | `ValueError` with its message |
+| empty `ingredients` | `ValueError` "No food was recognised" |
+
+Nutrition data is the local CSV given by `NUTRITION_CSV` (see README).
 Python cannot kill a running call, so cancel/timeout only make the app ignore the late
 result. `analyze_image` returns the whole result at once: the app reveals ingredients
 progressively on its own. Real partial results would need a streaming call from
 vision_engine (optional request, not needed for now).
 
 The text-only path exists because the assignment says vision_engine takes "une image ou une liste
-d'ingrédients". Missing grams are estimated; given grams are kept as is.
+d'ingrédients". vision_engine requires a weight for each ingredient (it does not estimate
+missing grams), so the app makes the weight column required and the client rejects a
+missing weight with a clear message. `IngredientInput.grams` stays optional in the
+contract (the mock still estimates it).
 
 ## Rag_llm endpoints (HTTP)
 
@@ -117,10 +134,12 @@ Known Rag_llm behaviours the client handles:
 ## Open questions for the other owners
 
 vision_engine (vision):
-1. Final list of cooking states, and how the cooking type is detected.
-2. Which nutrition database (Ciqual file?) and how it is bundled locally.
-3. Can it run on the same Python version as the app, or do we need the HTTP fallback?
-4. Which Ollama VLM and model name.
+1. ~~Cooking states~~: answered, `state` + `cooking_method` (mapping above).
+2. Which complete nutrition table (English Ciqual export?) and who provides it: only a
+   one-line demo CSV exists so far.
+3. ~~Python version~~: answered, same Python (>= 3.14), imported directly.
+4. ~~Model~~: answered, `qwen2.5vl:7b`.
+5. Emissions: vision_engine does not report CodeCarbon figures yet.
 
 Rag_llm (RAG):
 5. Docker: should the app share Rag_llm's docker-compose (and its Ollama on port 11434)?
@@ -138,5 +157,5 @@ Rag_llm (RAG):
 `ChatService`), the mocks (`mocks.py`) and `get_services(settings)` (`factory.py`), which
 returns the mocks when `USE_MOCKS=true`. With `USE_MOCKS=false` it returns the Rag_llm HTTP
 clients (`services/rag_llm.py`, `RECIPE_API_URL`, localhost only, 180 s timeout) for
-recipe and chat; vision stays mocked until vision_engine ships code. Both implement the
+recipe and chat, and `VisionEngineService` (`services/vision_engine.py`) for vision. Both implement the
 same interfaces, so swapping needs no UI change.
