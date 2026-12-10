@@ -65,7 +65,7 @@ def test_job_times_out():
     "exc,expected",
     [
         (VisionUnavailableError(), "ollama serve"),
-        (VisionModelNotFoundError(), "ollama pull llava"),
+        (VisionModelNotFoundError(), "ollama pull "),
         (VisionTimeoutError(), "too long"),
         (ValueError("Empty image."), "Empty image."),
         (RuntimeError("secret internal detail"), "unexpectedly"),

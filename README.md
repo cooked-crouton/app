@@ -50,7 +50,7 @@ cooked-crouton/
 ├── app/            # this repo (D4)
 ├── rag_llm/        # D3: FastAPI + ChromaDB + Ollama (recipes and chat)
 ├── scraper/        # D1: recipe scraping + embeddings
-└── vision_engine/  # D2: not used yet (vision stays mocked, see below)
+└── vision_engine/  # D2: image analysis + nutrition (imported by the app)
 ```
 
 ### What gets downloaded (once)
@@ -59,6 +59,7 @@ cooked-crouton/
 |---|---|---|
 | Docker images `ollama/ollama`, `chromadb/chroma`, `python:3.11-slim` | ~3 GB | `docker compose up --build` |
 | LLM `qwen2:1.5b` (recipes and chat) | ~1 GB | `ollama pull` (step 2) |
+| Vision model `qwen2.5vl:7b` (image analysis) | ~6 GB | `ollama pull` (step 2) |
 | Embedding model `all-minilm` (chat queries) | ~50 MB | `ollama pull` (step 2) |
 | `paraphrase-multilingual-MiniLM-L12-v2` (recipe embeddings) | ~0.5 GB | scraper, first run (step 3) |
 
@@ -82,11 +83,13 @@ or the container will not start.
 ```
 docker exec -it recipe_ollama ollama pull qwen2:1.5b
 docker exec -it recipe_ollama ollama pull all-minilm
+docker exec -it recipe_ollama ollama pull qwen2.5vl:7b
 docker exec -it recipe_ollama ollama list
 ```
 
 Rag_llm uses `qwen2:1.5b` for both generation and chat (set in its code), and `all-minilm`
-to embed chat questions.
+to embed chat questions. vision_engine uses `qwen2.5vl:7b` (`OLLAMA_VISION_MODEL`) through
+the same Ollama (`OLLAMA_HOST` / `OLLAMA_PORT`, port 11434 by default).
 
 **3. Fill the recipe store** (needed for sourced chat answers). The scraper prints the
 recipes as JSON objects with their embeddings; `jq -s .` turns them into the list that
@@ -105,11 +108,32 @@ jq -s . recipes.json | curl -X POST http://localhost:8080/api/v1/ingest \
 package manager). On Windows, run these lines in Git Bash or WSL (PowerShell's `curl` is a
 different command). Keep `recipes.json` to re-ingest without scraping again.
 
-**4. Start the app** against the real services. In `.env`:
+**4. Install vision_engine and its nutrition table.** The app imports vision_engine as a
+Python module (it needs Python >= 3.14, like the app). With the app's virtual environment
+active:
+
+```
+pip install -e ../vision_engine
+```
+
+vision_engine computes the macros from a **local** CSV (values per 100 g, `;` separated,
+English food names; aliases separated by `|`):
+
+```
+food_name;aliases;kcal_per_100g;protein_g_per_100g;carbohydrate_g_per_100g;fat_g_per_100g
+tomato;tomatoes;18;0.88;3.89;0.2
+```
+
+Put it at `data/nutrition.csv` (not committed) or point `NUTRITION_CSV` to it. For a quick
+test, `../vision_engine/tests/fixtures/nutrition_smoke.csv` works but only knows tomatoes.
+A food missing from the CSV makes the analysis fail with a message naming it.
+
+**5. Start the app** against the real services. In `.env`:
 
 ```
 USE_MOCKS=false
 RECIPE_API_URL=http://127.0.0.1:8080
+NUTRITION_CSV=data/nutrition.csv
 ```
 
 then `streamlit run app.py`. `RECIPE_API_URL` must be a localhost URL (checked at start-up):
@@ -120,7 +144,8 @@ the app never calls a remote service.
 - `http://localhost:8080/` answers `{"status": "online", ...}` and
   `http://localhost:8080/docs` shows the Rag_llm API.
 - `docker logs recipe_rag_api` shows "Connexion réussie" for Ollama and ChromaDB.
-- In the app sidebar, "Services: real". Generate a recipe, then ask a question in the Chat
+- In the app sidebar, "Services: real". Analyze a photo (the first analysis loads the
+  vision model and can take a few minutes; later ones are faster). Generate a recipe, then ask a question in the Chat
   tab: the answer has a "Sources" expander and an emissions caption.
 
 ### Troubleshooting
@@ -132,12 +157,19 @@ the app never calls a remote service.
 | "The recipe service took too long to answer" | First call loads the model (can take a minute on CPU); retry. Calls time out after 180 s. |
 | "returned an invalid answer" on a recipe | The small LLM did not produce valid JSON; click "Regenerate recipe". |
 | Chat: "No sourced answer could be obtained. ... invalid answer" | Rag_llm found no source, the recipe store is probably empty: step 3. |
+| "Cannot reach Ollama at ..." on an analysis | Ollama is not running, or `OLLAMA_HOST` / `OLLAMA_PORT` are wrong: step 1. |
+| "The vision model 'qwen2.5vl:7b' is not installed" | Step 2. |
+| "Nutrition CSV not found" | `NUTRITION_CSV` points to a missing file: step 4. |
+| "No nutrition data for '...'" | That food is not in the nutrition CSV: add it (or an alias). |
+| "No answer after 300 s" | CPU-only machines can be slower: raise `VISION_TIMEOUT_S`. |
+| "The analysis failed unexpectedly" | Any other error, e.g. `ModuleNotFoundError: vision_engine` in the terminal: step 4. |
 
 ### Known limitations (to verify)
 
-- **Vision**: vision_engine has no code yet, so image analysis stays mocked even with
-  `USE_MOCKS=false`. The Ollama vision model (`OLLAMA_VISION_MODEL`, `llava` by default)
-  will have to be pulled the same way once it ships.
+- **Nutrition data**: vision_engine ships only a one-line demo CSV. A complete local table
+  (e.g. an English export of Ciqual) still has to be provided; it is not committed.
+- **Vision on a real photo**: the integration is tested with a fake analyzer and the real
+  vision_engine text path, not yet end to end with Ollama and `qwen2.5vl:7b`.
 - **Embeddings**: recipes are embedded with `paraphrase-multilingual-MiniLM-L12-v2`
   (scraper) but questions with `all-minilm` (Rag_llm). Both give 384-dim vectors, so it
   runs, but retrieval quality suffers until both sides use the same model.
@@ -153,7 +185,7 @@ re-encoded as JPEG without metadata, and kept in memory only (nothing is written
 The "Analyze image" button runs the vision service in the background (cancellable,
 `VISION_TIMEOUT_S` timeout) and lists the detected ingredients with cooking state and
 estimated weight. The list is an editable table (rename, change a weight, add or remove a
-row): the nutrition is recomputed after every edit. A nutrition summary shows calories and macros per portion and for the whole dish (the
+row; a weight is required): the nutrition is recomputed after every edit. A nutrition summary shows calories and macros per portion and for the whole dish (the
 portion selector only changes the division), with the contribution of each ingredient.
 Failures (Ollama down, model missing, timeout) show what to do next.
 
