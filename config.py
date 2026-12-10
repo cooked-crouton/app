@@ -75,6 +75,7 @@ class Settings:
     recipe_api_url: str
     use_mocks: bool
     vision_timeout_s: float
+    nutrition_csv: Path
     upload_dir: Path
     data_dir: Path
     assets_dir: Path
@@ -89,11 +90,12 @@ def load_settings() -> Settings:
     return Settings(
         ollama_host=_env("OLLAMA_HOST", "127.0.0.1"),
         ollama_port=_env_port("OLLAMA_PORT", 11434),
-        vision_model=_env("OLLAMA_VISION_MODEL", "llava"),
+        vision_model=_env("OLLAMA_VISION_MODEL", "qwen2.5vl:7b"),
         chat_model=_env("OLLAMA_CHAT_MODEL", "llama3.1"),
         recipe_api_url=_env_local_url("RECIPE_API_URL", "http://127.0.0.1:8080"),
         use_mocks=_env_bool("USE_MOCKS", True),
-        vision_timeout_s=_env_float("VISION_TIMEOUT_S", 120.0),
+        vision_timeout_s=_env_float("VISION_TIMEOUT_S", 300.0),
+        nutrition_csv=_resolve_path(_env("NUTRITION_CSV", "data/nutrition.csv")),
         upload_dir=_resolve_path(_env("UPLOAD_DIR", "uploads")),
         data_dir=_resolve_path(_env("DATA_DIR", "data")),
         assets_dir=BASE_DIR / "assets",

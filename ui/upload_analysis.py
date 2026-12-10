@@ -119,7 +119,7 @@ def _render_ingredients(analysis: NutritionAnalysis, animate: bool) -> None:
         column_config={
             NAME: st.column_config.TextColumn(required=True),
             STATE: st.column_config.SelectboxColumn(options=[s.value for s in CookingState]),
-            GRAMS: st.column_config.NumberColumn(min_value=1, format="%.0f"),
+            GRAMS: st.column_config.NumberColumn(min_value=1, format="%.0f", required=True),
         },
     )
     edited_rows = edited.to_dict("records")
